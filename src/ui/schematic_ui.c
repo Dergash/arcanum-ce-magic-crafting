@@ -36,6 +36,7 @@ typedef enum SchematicUiButton {
 typedef enum SchematicUiView {
     SCHEMATIC_UI_VIEW_LEARNED,
     SCHEMATIC_UI_VIEW_FOUND,
+    SCHEMATIC_UI_VIEW_MAGICK,
 } SchematicUiView;
 
 typedef enum SchematicUiReadiness {
@@ -615,7 +616,9 @@ void schematic_ui_create(void)
     // Improve it by arranging learned/found buttons into a radio group.
     buttons[0] = schematic_ui_buttons[SCHEMATIC_UI_BUTTON_LEARNED].button_handle;
     buttons[1] = schematic_ui_buttons[SCHEMATIC_UI_BUTTON_FOUND].button_handle;
-    tig_button_radio_group_create(2, buttons, schematic_ui_view);
+    buttons[2] = schematic_ui_buttons[SCHEMATIC_UI_BUTTON_MAGICK].button_handle;
+
+    tig_button_radio_group_create(3, buttons, schematic_ui_view);
 
     // Create tech discipline tabs.
     for (index = 0; index < TECH_COUNT; index++) {
@@ -781,7 +784,8 @@ bool schematic_ui_message_filter(TigMessage* msg)
                 || msg->data.button.button_handle == schematic_ui_component2_button
                 || msg->data.button.button_handle == schematic_ui_buttons[SCHEMATIC_UI_BUTTON_COMBINE].button_handle
                 || msg->data.button.button_handle == schematic_ui_buttons[SCHEMATIC_UI_BUTTON_LEARNED].button_handle
-                || msg->data.button.button_handle == schematic_ui_buttons[SCHEMATIC_UI_BUTTON_FOUND].button_handle) {
+                || msg->data.button.button_handle == schematic_ui_buttons[SCHEMATIC_UI_BUTTON_FOUND].button_handle
+                || msg->data.button.button_handle == schematic_ui_buttons[SCHEMATIC_UI_BUTTON_MAGICK].button_handle) {
                 intgame_message_window_clear();
                 return true;
             }
@@ -823,7 +827,7 @@ bool schematic_ui_message_filter(TigMessage* msg)
 
             // Switch to "Learned schematics" view.
             if (msg->data.button.button_handle == schematic_ui_buttons[SCHEMATIC_UI_BUTTON_LEARNED].button_handle) {
-                if (schematic_ui_view == SCHEMATIC_UI_VIEW_FOUND) {
+                if (schematic_ui_view != SCHEMATIC_UI_VIEW_LEARNED) {
                     tig_button_state_change(schematic_ui_tabs[schematic_ui_cur_tech].button_handle, TIG_BUTTON_STATE_RELEASED);
 
                     // Save last "Found schmeatics" view settings.
@@ -854,7 +858,7 @@ bool schematic_ui_message_filter(TigMessage* msg)
 
             // Switch to "Found schematics" view.
             if (msg->data.button.button_handle == schematic_ui_buttons[SCHEMATIC_UI_BUTTON_FOUND].button_handle) {
-                if (schematic_ui_view == SCHEMATIC_UI_VIEW_LEARNED) {
+                if (schematic_ui_view != SCHEMATIC_UI_VIEW_FOUND) {
                     tig_button_state_change(schematic_ui_tabs[schematic_ui_cur_tech].button_handle, TIG_BUTTON_STATE_RELEASED);
 
                     // Save last "Learned schematics" view settings.
@@ -880,6 +884,21 @@ bool schematic_ui_message_filter(TigMessage* msg)
                     // Play sound effect.
                     gsound_play_sfx(SND_INTERFACE_BOOK_SWITCH, 1);
                 }
+                return true;
+            }
+
+            if (msg->data.button.button_handle == schematic_ui_buttons[SCHEMATIC_UI_BUTTON_MAGICK].button_handle) {
+                if (schematic_ui_view != SCHEMATIC_UI_VIEW_MAGICK) {
+                    // Manually restore selection of the appropriate tech
+                    // discipline tab.
+                    tig_button_state_change(schematic_ui_tabs[schematic_ui_cur_tech].button_handle, TIG_BUTTON_STATE_RELEASED);
+                    schematic_ui_view = SCHEMATIC_UI_VIEW_MAGICK;
+                    // Refresh the UI.
+                    schematic_ui_redraw();
+                    // Play sound effect.
+                    gsound_play_sfx(SND_INTERFACE_BOOK_SWITCH, 1);
+                }
+                
                 return true;
             }
 
@@ -993,6 +1012,11 @@ void schematic_ui_info_get(int schematic, SchematicInfo* schematic_info)
     if (schematic == -1) {
         // Schematic title page.
         schematic = 10 * schematic_ui_cur_tech + 6000;
+    }
+
+    if (schematic_ui_view == SCHEMATIC_UI_VIEW_MAGICK) {
+        // Magic schematic title page
+        schematic = 6090;
     }
 
     mes_file_entry.num = schematic + SCHEMATIC_F_NAME;
@@ -1170,7 +1194,11 @@ void schematic_ui_redraw(void)
 
     // Draw tech discipline icon.
     obj = sub_4685A0(schematic_info.prod[0]);
+
     icon[0] = (char)obj_field_int32_get(obj, OBJ_F_ITEM_DISCIPLINE) + '0';
+    if (schematic_ui_view == SCHEMATIC_UI_VIEW_MAGICK) {
+        icon[0] = (char)10 + '0';
+    }
     icon[1] = '\0';
 
     tig_font_push(schematic_ui_icons32_font);
